@@ -137,8 +137,58 @@ describe('session backfill handler', () => {
     assert.equal(scheduled, true);
     await state.promise;
     assert.equal(touched, false);
+    assert.equal(notifications.length, 1);
     assert.equal(notifications[0].level, 'warning');
     assert.match(notifications[0].message, /startup limit reached/);
+  });
+
+  it('does not notify when a backfill pass completes cleanly', async () => {
+    writeJsonlSession(sessionsDir, 'project-a', 's1');
+    const state: SessionBackfillState = { inProgress: false, promise: null };
+    const notifications: { message: string; level: string }[] = [];
+
+    const scheduled = scheduleSessionBackfill(dbManager, sessionsDir, {
+      state,
+      notify: (message, level) => notifications.push({ message, level }),
+      setTimeoutFn: (callback) => {
+        queueMicrotask(callback);
+        return 0;
+      },
+    });
+
+    assert.equal(scheduled, true);
+    await state.promise;
+    assert.equal(dbManager.getStats().sessions, 1);
+    assert.deepEqual(notifications, []);
+  });
+
+  it('notifies once with a warning when a backfill pass has file errors', async () => {
+    const state: SessionBackfillState = { inProgress: false, promise: null };
+    const notifications: { message: string; level: string }[] = [];
+
+    const scheduled = scheduleSessionBackfill(dbManager, sessionsDir, {
+      state,
+      needsBackfillFn: () => true,
+      indexSessionsFn: () => ({
+        sessionsProcessed: 2,
+        sessionsIndexed: 1,
+        sessionsSkipped: 0,
+        messagesIndexed: 1,
+        errors: ['Failed to parse: broken.jsonl'],
+      }),
+      touchBackfillTimestampFn: () => {},
+      notify: (message, level) => notifications.push({ message, level }),
+      setTimeoutFn: (callback) => {
+        queueMicrotask(callback);
+        return 0;
+      },
+    });
+
+    assert.equal(scheduled, true);
+    await state.promise;
+    assert.equal(notifications.length, 1);
+    assert.equal(notifications[0].level, 'warning');
+    assert.match(notifications[0].message, /1 file error\b/);
   });
 
   it('scheduled task is best-effort and does not reject when indexing throws', async () => {

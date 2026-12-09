@@ -107,7 +107,10 @@ export function scheduleSessionBackfill(
         try {
           const result = indexSessionsFn(dbManager, sessionsDir, { maxFilesToIndex, retentionCutoffMs, excludeDirs: options.sessionIndexExclude });
           if (!result.reachedLimit) touchBackfillTimestampFn(dbManager);
-          notifyBestEffort(options.notify, formatBackfillResult(result), result.errors.length > 0 || result.reachedLimit ? 'warning' : 'info');
+          // A clean pass stays silent: on startup it would push aside the host's own notifications.
+          if (result.errors.length > 0 || result.reachedLimit) {
+            notifyBestEffort(options.notify, formatBackfillResult(result), 'warning');
+          }
         } catch (err) {
           notifyBestEffort(
             options.notify,
