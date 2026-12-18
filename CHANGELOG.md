@@ -15,7 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- **Automatic consolidation on overflow uses the direct transport**: it now receives the latest session context, like `/memory-consolidate`, instead of always spawning `pi -p`. A failed direct attempt still falls back to the child unless `subprocessFallback` is off.
+- **Automatic consolidation on overflow uses the direct transport**: it now receives the latest session context, like `/memory-consolidate`, instead of always spawning `pi -p`. A failed direct attempt still falls back to the child unless `subprocessFallback` is off. The direct attempt and the fallback share one `consolidationTimeoutMs` budget, for `/memory-consolidate` as well: the child gets only the remainder and is not started when less than 10 s are left.
+- **Host `config` is validated like the config file**: paths are normalised (`~` expands to the home directory), and invalid values are ignored. A host `llmFallbackModels` replaces the file's list.
 - **A clean startup session backfill no longer shows a notification**: the `🧠 Session backfill complete: …` info line was the last startup notification, so it replaced whatever the host had just shown, and it carried no actionable information. A pass with file errors or one that hits the startup limit still warns with the same text, and a failed check or failed pass still warns as before.
 
 ### Changed
